@@ -154,12 +154,14 @@ def calibration_weights(system: str, llm: str = "qwen3.8-27b") -> dict[tuple[str
                 b, a = np.polyfit(profile.loc[seen].to_numpy(), logs.loc[seen, inp].to_numpy(), 1)
                 g = answers[(answers["input"] == inp) & (answers["k"] == k) & (answers["target"] == target)]
                 pred = g["response"].map(parse) * tg.scale
-                ok = pred.notna() & (pred > 0) & g["config"].isin(held_out[inp])
+                ok = pred.notna() & (pred > 0) & ~g["config"].isin(held_out[inp])  # evaluated configurations
                 cfg = g.loc[ok, "config"].to_numpy()
                 lt = a + b * profile.loc[cfg].to_numpy()
                 x_all.append(np.log(pred[ok].to_numpy()) - lt)
                 r_all.append(logs.loc[cfg, inp].to_numpy() - lt)
             x, r = np.concatenate(x_all), np.concatenate(r_all)
+            if len(x) < 100:
+                raise ValueError(f"{system} {target} k={k}: only {len(x)} calibration predictions")
             weights[(target, k)] = float(x @ r / (x @ x)) if x @ x > 0 else 0.0
     return weights
 
