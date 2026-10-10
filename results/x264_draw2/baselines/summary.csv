@@ -1,0 +1,13 @@
+target,method,5,20,50
+size,mean,27.3,24.8,24.1
+size,nearest,25.2,17.6,13.4
+size,profile_linear,19.8,14.5,13.5
+size,profile_shift,18.4,16.8,16.3
+size,rf,22.0,12.7,7.8
+size,ridge,21.6,12.7,8.2
+time,mean,73.8,65.4,66.9
+time,nearest,59.9,30.2,22.1
+time,profile_linear,14.9,11.6,11.2
+time,profile_shift,19.0,17.4,17.4
+time,rf,50.6,30.4,20.3
+time,ridge,47.0,27.3,20.7

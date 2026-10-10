@@ -21,7 +21,7 @@ import json
 
 import numpy as np
 
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 from llmperf.llm import encode, messages
 
 OUT = ROOT / "data" / "finetune"
@@ -73,7 +73,7 @@ def leave_one_out(systems: list[str], seed: int) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+    p.add_argument("--systems", nargs="+", default=MAIN)
     p.add_argument("--n-train", type=int, default=1000)
     p.add_argument("--n-val", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)

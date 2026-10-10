@@ -16,12 +16,12 @@ import numpy as np
 import pandas as pd
 
 from llmperf.baselines import evaluation_sets
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+    p.add_argument("--systems", nargs="+", default=MAIN)
     p.add_argument("--inputs", type=int, default=30)
     p.add_argument("--device", default="cpu")
     args = p.parse_args()

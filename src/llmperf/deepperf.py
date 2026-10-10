@@ -20,7 +20,7 @@ from joblib import Parallel, delayed
 from torch import nn
 
 from llmperf.baselines import evaluation_sets
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 
 LAYERS = (2, 3, 4)
 L1 = (1e-3, 1e-2, 1e-1)
@@ -75,7 +75,7 @@ def run(X: pd.DataFrame, test: pd.DataFrame, inp: str, k: int, target: str, seen
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+    p.add_argument("--systems", nargs="+", default=MAIN)
     p.add_argument("--inputs", type=int, default=30)
     p.add_argument("--jobs", type=int, default=12)
     args = p.parse_args()

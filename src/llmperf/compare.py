@@ -25,9 +25,12 @@ KEYS = ["input", "k", "target", "config"]
 BASELINES = ["tabpfn", "deepperf", "rf", "ridge", "nearest", "profile_linear", "mean", "rf_history", "tabpfn_history"]
 
 
-def merged(system: str, only: list[str] | None = None, keep_missing: bool = False) -> tuple[pd.DataFrame, list[str]]:
+def merged(system: str, only: list[str] | None = None, keep_missing: bool = False,
+           fallback: bool = False) -> tuple[pd.DataFrame, list[str]]:
     """Baselines and LLM runs on the same rows; rows without an answer of a named run are dropped unless
-    ``keep_missing``, which keeps them with a missing prediction (full-coverage analysis)."""
+    ``keep_missing``, which keeps them with a missing prediction, or ``fallback``, which replaces every
+    unparseable or non-positive answer of a run by the mean baseline (the geometric mean of the k
+    measurements) on the configurations that the run was asked about (all-query analysis)."""
     out = ROOT / "results" / system
     base = pd.read_parquet(out / "baselines" / "predictions.parquet")
     for extra in ("tabpfn", "deepperf", "history"):
@@ -55,6 +58,10 @@ def merged(system: str, only: list[str] | None = None, keep_missing: bool = Fals
             scale = scale / llm["input"].map(rescale_factor)
         llm[f.stem] = llm["response"].map(parse) * scale
         d = d.merge(llm[KEYS + [f.stem]], on=KEYS, how="left")
+        if fallback:
+            asked = d[KEYS].merge(llm[KEYS].assign(asked=True), on=KEYS, how="left")["asked"].notna().to_numpy()
+            bad = asked & ~(d[f.stem] > 0).to_numpy()
+            d.loc[bad, f.stem] = d.loc[bad, "mean"]
         runs.append(f.stem)
     # Keep the evaluated configurations of each input (as in llm.py) answered by the main (named) runs;
     # variants may cover only some budgets.

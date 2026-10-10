@@ -16,7 +16,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 
 
 def evaluation_sets(budgets: pd.DataFrame) -> dict[str, np.ndarray]:
@@ -58,7 +58,7 @@ def predict_all(configs, measures, budgets, target: str) -> pd.DataFrame:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+    p.add_argument("--systems", nargs="+", default=MAIN)
     args = p.parse_args()
     for name in args.systems:
         configs, measures, budgets = load(name)

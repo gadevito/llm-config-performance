@@ -1,0 +1,13 @@
+target,method,5,20,50
+ctime,mean,28.3,27.7,27.5
+ctime,nearest,27.7,22.3,18.6
+ctime,profile_linear,10.8,8.3,8.1
+ctime,profile_shift,9.9,9.1,9.1
+ctime,rf,24.7,11.0,8.1
+ctime,ridge,24.9,12.2,9.0
+exec,mean,50.9,52.7,51.8
+exec,nearest,51.4,33.7,26.7
+exec,profile_linear,23.1,18.6,18.5
+exec,profile_shift,26.9,24.4,24.3
+exec,rf,44.0,11.1,3.7
+exec,ridge,46.2,17.3,11.9

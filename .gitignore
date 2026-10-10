@@ -4,7 +4,6 @@ data/processed/
 __pycache__/
 *.pyc
 .DS_Store
-results/*/llm/cache/
 logs/
 /paper/
 tabpfn.txt

@@ -5,11 +5,14 @@ other configurations must be predicted. Inputs on which a target is not strictly
 (percentage errors are undefined there).
 
     uv run python -m llmperf.data
+    uv run python -m llmperf.data --draws   # further draws of the measured configurations
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+import sys
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -74,6 +77,16 @@ SYSTEMS = {
          "size": Target("Distance-Based_Data_Size", "output size", "KB", 1000, 1)},
         n_test=8),
 }
+MAIN = list(SYSTEMS)
+# Further independent draws of the measured configurations of each test input (sensitivity to the support
+# sample): same systems, splits and measurements, new nested budgets, results under results/<system>_draw<d>.
+DRAWS = (1, 2)
+SYSTEMS.update({f"{n}_draw{d}": replace(SYSTEMS[n], name=f"{n}_draw{d}") for n in MAIN for d in DRAWS})
+
+
+def base_of(name: str) -> str:
+    """Dataset of a system name, without the draw suffix."""
+    return name.split("_draw")[0]
 
 
 def load_icpe(system: System) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -148,8 +161,29 @@ def load(name: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             pd.read_parquet(d / "budgets.parquet"))
 
 
+def make_draws() -> None:
+    """Budgets of the further draws, from a permutation seeded by draw and input."""
+    for name in MAIN:
+        configs, measures, budgets = load(name)
+        for d in DRAWS:
+            rows = []
+            for inp in sorted(budgets["input"].unique()):
+                seed = int(hashlib.sha256(f"draw{d}:{inp}".encode()).hexdigest()[:8], 16)
+                order = np.random.default_rng(seed).permutation(configs.index.to_numpy())
+                rows += [pd.DataFrame({"input": inp, "k": k, "config": order[:k]}) for k in SYSTEMS[name].budgets]
+            out = PROCESSED / f"{name}_draw{d}"
+            out.mkdir(parents=True, exist_ok=True)
+            configs.to_parquet(out / "configs.parquet")
+            measures.to_parquet(out / "measures.parquet")
+            pd.concat(rows, ignore_index=True).to_parquet(out / "budgets.parquet")
+            print(f"{name}_draw{d} written")
+
+
 def main() -> None:
-    for system in SYSTEMS.values():
+    if "--draws" in sys.argv:
+        make_draws()
+        return
+    for system in (SYSTEMS[n] for n in MAIN):
         configs, measures = load_raw(system)
         role, budgets = make_splits(system, measures, configs)
         measures["role"] = measures["input"].map(role)

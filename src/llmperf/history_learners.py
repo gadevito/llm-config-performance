@@ -3,7 +3,7 @@
 The transfer baseline maps the mean log performance of each configuration over the training inputs (its
 profile) linearly to the new input. Here a random forest and TabPFN receive the same profile as an extra
 feature next to the one-hot options and are fitted on the k measurements, so that the methods with
-historical data can be compared with conventional learners that have the same information.
+historical data can be compared with conventional learners that draw on the same historical inputs.
 Predictions go to results/<system>/baselines/history.parquet (methods rf_history and tabpfn_history).
 
     uv run python -m llmperf.history_learners
@@ -19,12 +19,12 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 
 from llmperf.baselines import evaluation_sets
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+    p.add_argument("--systems", nargs="+", default=MAIN)
     args = p.parse_args()
     key = ROOT / "tabpfn.txt"
     if "TABPFN_TOKEN" not in os.environ and key.exists():

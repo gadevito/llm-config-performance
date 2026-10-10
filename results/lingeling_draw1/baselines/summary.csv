@@ -1,0 +1,7 @@
+target,method,5,20,50
+conflicts,mean,23.9,32.0,24.7
+conflicts,nearest,36.6,26.0,16.9
+conflicts,profile_linear,34.3,29.9,24.8
+conflicts,profile_shift,24.7,32.3,25.3
+conflicts,rf,19.9,13.5,10.5
+conflicts,ridge,20.4,19.4,16.8

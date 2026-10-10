@@ -1,0 +1,4 @@
+{"key": "8e53cf61af137264c911", "input": "LyricVideo_720P-7f44", "k": 5, "target": "size", "config": 197, "response": "?", "finish_reason": "stop"}
+{"key": "b164fb380818b154a32e", "input": "LyricVideo_720P-7f44", "k": 5, "target": "size", "config": 131, "response": "?", "finish_reason": "stop"}
+{"key": "3adcc9dfd12cd0cf16a9", "input": "LyricVideo_720P-7f44", "k": 5, "target": "size", "config": 8, "response": "1141", "finish_reason": "stop"}
+{"key": "9820027fb1a146071c32", "input": "LyricVideo_720P-7f44", "k": 5, "target": "size", "config": 172, "response": "Not enough data to predict accurately.", "finish_reason": "stop"}

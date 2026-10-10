@@ -22,7 +22,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 
 from llmperf.baselines import evaluation_sets
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import MAIN, ROOT, SYSTEMS, load
 from llmperf.llm import encode, messages
 
 OUT = ROOT / "results" / "cost"
@@ -119,7 +119,7 @@ def main() -> None:
     a.add_argument("--repeat", type=int, default=10, help="copies of the sample sent concurrently")
     b = sub.add_parser("baselines")
     for q in (a, b):
-        q.add_argument("--systems", nargs="+", default=list(SYSTEMS))
+        q.add_argument("--systems", nargs="+", default=MAIN)
         q.add_argument("--n", type=int, default=10, help="test inputs per budget")
     args = p.parse_args()
     llm(args) if args.what == "llm" else baselines(args)

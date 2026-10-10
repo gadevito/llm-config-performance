@@ -22,6 +22,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -30,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 from llmperf.baselines import evaluation_sets
-from llmperf.data import ROOT, SYSTEMS, System, load
+from llmperf.data import ROOT, SYSTEMS, System, base_of, load
 
 SHORT = {"x264": "x264", "imagemagick": "ImageMagick", "lingeling": "Lingeling", "gcc": "GCC", "x264_icpe": "x264"}
 SUBJECT = {"x264": "x264 encoding one input video", "imagemagick": "ImageMagick processing one input image",
@@ -86,9 +87,9 @@ def messages(system: System, lines: pd.Series, seen: np.ndarray, y_seen: np.ndar
         prompt = "You predict the performance of software configurations from measurements."
         subject = "a configurable program on one input"
     else:
-        prompt = (f"You are an expert in {system.program}. You predict the performance of {SHORT[system.name]} "
+        prompt = (f"You are an expert in {system.program}. You predict the performance of {SHORT[base_of(system.name)]} "
                   "configurations from measurements.")
-        subject = SUBJECT[system.name]
+        subject = SUBJECT[base_of(system.name)]
     examples = "\n".join(f"{lines[c]} -> {fmt(y)}" for c, y in zip(seen, y_seen))
     user = (f"Measured {t.description} ({t.unit}) of {subject}, one configuration per line:\n{examples}\n\n"
             f"Predict the {t.description} ({t.unit}) of this configuration on the same input:\n{lines[query]}\n"
@@ -198,9 +199,16 @@ def main() -> None:
             "chat_template_kwargs": {"enable_thinking": False}}
     if args.reasoning_effort:  # gpt-oss cannot switch reasoning off; use its lowest effort
         body["reasoning_effort"] = args.reasoning_effort
-    with httpx.Client(base_url=args.base_url, timeout=httpx.Timeout(300, read=1800)) as client:  # long retries queue up
+    with httpx.Client(base_url=args.base_url, timeout=httpx.Timeout(300, read=1800 if args.max_tokens > 64 or args.retry_max_tokens else 120)) as client:  # long answers queue up; short ones that hang are retried
         def call(job: dict, store: Cache = cache, request: dict = body) -> None:
-            r = client.post("/chat/completions", json={**request, "messages": job["messages"]})
+            for attempt in range(5):  # dropped connections are retried; the answer does not change (greedy)
+                try:
+                    r = client.post("/chat/completions", json={**request, "messages": job["messages"]})
+                    break
+                except httpx.TransportError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(10 * (attempt + 1))
             r.raise_for_status()
             choice = r.json()["choices"][0]
             store.add({k: v for k, v in job.items() if k not in ("messages", "scale")}

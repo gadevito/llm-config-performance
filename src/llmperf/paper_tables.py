@@ -18,7 +18,7 @@ import pandas as pd
 
 from llmperf.baselines import evaluation_sets
 from llmperf.compare import BASELINES, bootstrap, holm, merged, per_input
-from llmperf.data import ROOT, SYSTEMS, load
+from llmperf.data import ROOT, SYSTEMS, base_of, load
 from llmperf.llm import calibration_budgets, parse
 
 OUT = ROOT / "results" / "paper"
@@ -43,10 +43,10 @@ def runs_of(system: str, model: str) -> list[str]:
     return [model] + [f"{model}_{v}" for v in VARIANTS if (cache / f"{model}_{v}.jsonl").exists()]
 
 
-def evaluate(system: str, model: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def evaluate(system: str, model: str, fallback: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """(MAPE per input, Spearman per input, contrasts) of one model and its variants against the baselines."""
     runs = runs_of(system, model)
-    d, _ = merged(system, runs)
+    d, _ = merged(system, runs, fallback=fallback)
     methods = runs + [b for b in BASELINES if b in d.columns]
     mape, spear = per_input(d, methods)
     rows = []
@@ -62,11 +62,12 @@ def evaluate(system: str, model: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.Da
                               "reference": b, "diff": x.mean(), "lo": lo, "hi": hi, "p": p, "n": len(x)})
         block = pd.DataFrame(block)
         block["p_holm"] = holm(block["p"].to_numpy())
+        block["family"] = f"{system}/{model}/{target}/k={k}"
         rows.append(block)
     # Unparseable answers: only runs that cover every evaluated configuration (not the reordered run, which
     # covers two budgets of two datasets by design).
     complete = [r for r in runs if not r.endswith(("_reordered", "_nameless"))]
-    excluded = {r: 1 - len(merged(system, [r])[0]) / N_EVAL[system] for r in complete}
+    excluded = {r: 1 - len(merged(system, [r])[0]) / N_EVAL[base_of(system)] for r in complete}
     contrasts = pd.concat(rows, ignore_index=True)
     contrasts["excluded_share"] = contrasts["method"].map(excluded)
     return mape, spear, contrasts
@@ -140,7 +141,7 @@ def calibration_weights(system: str, llm: str = "qwen3.8-27b") -> dict[tuple[str
     budgets = calibration_budgets(system_, measures, configs, 10)
     held_out = evaluation_sets(budgets)
     train = measures[measures["role"] == "train"]
-    cache = ROOT / "results" / system / "llm" / "cache" / f"{llm}_calib.jsonl"
+    cache = ROOT / "results" / base_of(system) / "llm" / "cache" / f"{llm}_calib.jsonl"  # training inputs only
     answers = pd.DataFrame([json.loads(line) for line in cache.read_text().splitlines()]).drop_duplicates(
         ["input", "k", "target", "config"])
     weights = {}
@@ -173,17 +174,25 @@ def stack(d: pd.DataFrame, weights: dict[tuple[str, int], float], llm: str = "qw
     return pd.Series(np.exp(lt + w * (ll - lt)), index=d.index)
 
 
-def rq4(system: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """MAPE per input and contrasts of the methods that use historical data, on one dataset."""
-    within, loso = f"qwen3.5-2b-llmperf-{FT_TAG[system]}", f"qwen3.5-2b-llmperf-loso-{FT_TAG[system]}"
+def rq4_frame(system: str, fallback: bool = False) -> pd.DataFrame:
+    """Predictions of the methods that use historical data, with stacking, on one dataset."""
+    tag = FT_TAG[base_of(system)]
+    within, loso = f"qwen3.5-2b-llmperf-{tag}", f"qwen3.5-2b-llmperf-loso-{tag}"
     cache = ROOT / "results" / system / "llm" / "cache"
     runs = ["qwen3.8-27b", "qwen3.5-2b", within] + ([loso] if (cache / f"{loso}.jsonl").exists() else [])
-    d, _ = merged(system, runs)
+    d, _ = merged(system, runs, fallback=fallback)
     d = d.rename(columns={within: "ft_within", loso: "ft_loso"})
-    if (cache / "qwen3.8-27b_calib.jsonl").exists():
+    if (ROOT / "results" / base_of(system) / "llm" / "cache" / "qwen3.8-27b_calib.jsonl").exists():
         weights = calibration_weights(system)
         d["stack"] = stack(d, weights)
-        pd.Series({f"{t}_{k}": w for (t, k), w in weights.items()}).round(4).to_csv(OUT / f"stack_weights_{system}.csv")
+        if system in DATASETS and not fallback:
+            pd.Series({f"{t}_{k}": w for (t, k), w in weights.items()}).round(4).to_csv(OUT / f"stack_weights_{system}.csv")
+    return d
+
+
+def rq4(system: str, fallback: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """MAPE per input and contrasts of the methods that use historical data, on one dataset."""
+    d = rq4_frame(system, fallback)
     methods = [m for m in RQ4 if m in d.columns]
     mape, _ = per_input(d, methods)
     history = ["profile_linear", "rf_history", "tabpfn_history"]
@@ -203,6 +212,7 @@ def rq4(system: str) -> tuple[pd.DataFrame, pd.DataFrame]:
                               "diff": x.mean(), "lo": lo, "hi": hi, "p": p, "n": len(x)})
             block = pd.DataFrame(block)
             block["p_holm"] = holm(block["p"].to_numpy())
+            block["family"] = f"{system}/{method}/{target}/k={k}"
             rows.append(block)
     return mape.assign(system=system), pd.concat(rows, ignore_index=True)
 
@@ -221,9 +231,9 @@ def main_table(rq1: pd.DataFrame, rq4: pd.DataFrame, contrasts: pd.DataFrame) ->
              (r"\caption{MAPE (\%) of Qwen3.8-27B (27B), Qwen3.5-2B (2B) and the baselines, averaged over test inputs. "
               r"The left group uses only the $k$ measurements of the new input; the right group also uses measurements "
               r"of the training inputs, through the transfer baseline, its stacking with Qwen3.8-27B, and Qwen3.5-2B "
-              r"fine-tuned on the same system (2B FT) or on the other four (FT-LOSO). The lowest error of each group is "
+              r"fine-tuned on the same system (2B FT) or only on the other systems (FT-LOSO). The lowest error of each group is "
               r"in bold; $^\ast$ and $^\dagger$ mark an error of Qwen3.8-27B significantly lower or higher than that of "
-              r"the best baseline of the left group after Holm correction. The mean baseline, less accurate than every "
+              r"the best baseline of the left group after Holm correction. Bold and marks are determined before rounding. The mean baseline, less accurate than every "
               r"other method except the nearest configuration in two combinations, is omitted.}"),
              r"\label{tab:main}", r"\footnotesize", r"\setlength{\tabcolsep}{3pt}",
              r"\begin{tabular}{@{}llr" + "r" * len(NEW_ONLY) + "r" * len(history) + r"@{}}", r"\toprule",
