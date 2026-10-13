@@ -30,16 +30,17 @@ PAIRS = [("stack_tabpfn", "profile_linear"), ("stack_rf", "profile_linear"),
          ("stack", "stack_tabpfn"), ("stack", "stack_rf")]
 
 
-def control_predictions(system: str) -> dict[str, pd.DataFrame]:
-    """TabPFN and random-forest predictions on the calibration rows answered by the LLM."""
+def control_predictions(system: str, rows: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
+    """TabPFN and random-forest predictions on calibration rows, by default those answered by the LLM."""
     from tabpfn import TabPFNRegressor
 
     configs, measures, _ = load(system)
     budgets = calibration_budgets(SYSTEMS[system], measures, configs, 10)
     X = pd.get_dummies(configs, dtype=float)
     train = measures[measures["role"] == "train"].set_index(["input", "config"])
-    rows = calibration_predictions(system)
-    rows = rows[rows["pred"].notna() & (rows["pred"] > 0)]  # the rows used for the LLM weights
+    if rows is None:
+        rows = calibration_predictions(system)
+        rows = rows[rows["pred"].notna() & (rows["pred"] > 0)]  # the rows used for the LLM weights
     out = {c: [] for c in CONTROLS}
     for (inp, k, target), g in rows.groupby(["input", "k", "target"]):
         seen = budgets[(budgets["input"] == inp) & (budgets["k"] == k)]["config"].to_numpy()

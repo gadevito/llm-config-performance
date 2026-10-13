@@ -113,6 +113,11 @@ applied unchanged to the test inputs. For each dataset, measure and budget, one 
 control stacking with transfer and the LLM stacking with each control stacking. Results:
 `results/paper/stacking_control.csv` (contrasts), `stacking_control_mape.csv`, `stacking_control_weights.csv`,
 `stacking_control_metrics.csv` (direction of each contrast with mean MAPE, median MAPE and mean absolute log ratio).
+`llmperf.stacking_robustness` checks the control family under the all-query policy (calibration and test
+answers of the LLM replaced as above, weights refitted on the same rows), without each test input of GCC and
+x264_icpe, and on the further draws (weights of the original calibration), and compares the within-system
+fine-tuned model with the two control stackings in a separate Holm family per dataset, measure and budget.
+Results: `results/paper/stacking_robustness_{all_query,loio,draws,ft}.csv`.
 
 Leave-one-system-out fine-tuning (`finetune_data --leave-one-out`) draws its prompts equally from the
 other systems; x264 and x264_icpe count as the same system.
@@ -151,6 +156,7 @@ scripts/run_finetune.sh       # within-system models; LOSO=1 for leave-one-syste
 uv run python -m llmperf.paper_tables    # tables of the paper and results/paper/*.csv
 uv run python -m llmperf.sensitivity     # full coverage, all-query, medians and log ratios, leave one input out
 uv run python -m llmperf.stacking_control   # transfer stacked with TabPFN or RF instead of the LLM
+uv run python -m llmperf.stacking_robustness   # all-query, leave one input out, draws, fine-tuning vs controls
 scripts/run_draws.sh          # further draws of the measured configurations (DGX Spark)
 uv run python -m llmperf.draws           # stability of the conclusions across draws
 uv run python -m llmperf.cost llm --model Qwen/Qwen3.8-27B --base-url http://<host>:8000/v1   # timings
@@ -169,6 +175,7 @@ Since all raw answers are released, `paper_tables`, `sensitivity` and `draws` ru
 | `sensitivity_nameless.csv`, `sensitivity_spearman.csv`, `sensitivity_nonpositive.csv` | further checks |
 | `draws_conclusions.csv`, `draws_mape.csv` | per-draw tables and decisions |
 | `stacking_control.csv`, `stacking_control_mape.csv`, `stacking_control_weights.csv`, `stacking_control_metrics.csv` | stacking control with TabPFN and RF |
+| `stacking_robustness_all_query.csv`, `_loio.csv`, `_draws.csv`, `_ft.csv` | robustness of the stacking control, fine-tuning against the control stackings |
 
 Timings (`results/cost/`): a warm-up request, then requests with 48 concurrent workers, model loading
 excluded; baselines on an Apple M3 Max. They are indicative, not a controlled cost comparison.
