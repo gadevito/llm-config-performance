@@ -130,22 +130,31 @@ RQ4 = ["profile_linear", "rf_history", "tabpfn_history", "stack", "qwen3.8-27b",
        "tabpfn"]
 
 
-def calibration_weights(system: str, llm: str = "qwen3.8-27b") -> dict[tuple[str, int], float]:
+def calibration_predictions(system: str, llm: str = "qwen3.8-27b") -> pd.DataFrame:
+    """Parsed answers of the LLM on the calibration inputs (input, k, target, config, pred)."""
+    cache = ROOT / "results" / base_of(system) / "llm" / "cache" / f"{llm}_calib.jsonl"  # training inputs only
+    answers = pd.DataFrame([json.loads(line) for line in cache.read_text().splitlines()]).drop_duplicates(
+        ["input", "k", "target", "config"])
+    scale = answers["target"].map({t: tg.scale for t, tg in SYSTEMS[system].targets.items()})
+    return answers.assign(pred=answers["response"].map(parse) * scale)[["input", "k", "target", "config", "pred"]]
+
+
+def calibration_weights(system: str, llm: str = "qwen3.8-27b",
+                        predictions: pd.DataFrame | None = None) -> dict[tuple[str, int], float]:
     """Stacking weight per (target, budget), fitted on the training inputs of the calibration run only.
 
     For each calibration input the transfer prediction uses the profile of the other training inputs (leave
     one input out), and the weight w of log t + w (log l - log t) is the least-squares fit of the log
-    residual of the transfer prediction on the difference between the LLM and transfer predictions."""
+    residual of the transfer prediction on the difference between the second and transfer predictions.
+    The second predictor is the LLM unless ``predictions`` gives another one on the same calibration rows."""
     system_ = SYSTEMS[system]
     configs, measures, _ = load(system)
     budgets = calibration_budgets(system_, measures, configs, 10)
     held_out = evaluation_sets(budgets)
     train = measures[measures["role"] == "train"]
-    cache = ROOT / "results" / base_of(system) / "llm" / "cache" / f"{llm}_calib.jsonl"  # training inputs only
-    answers = pd.DataFrame([json.loads(line) for line in cache.read_text().splitlines()]).drop_duplicates(
-        ["input", "k", "target", "config"])
+    answers = calibration_predictions(system, llm) if predictions is None else predictions
     weights = {}
-    for target, tg in system_.targets.items():
+    for target in system_.targets:
         logs = np.log(train.pivot(index="config", columns="input", values=target))
         for k in system_.budgets:
             x_all, r_all = [], []
@@ -154,7 +163,7 @@ def calibration_weights(system: str, llm: str = "qwen3.8-27b") -> dict[tuple[str
                 seen = budgets[(budgets["input"] == inp) & (budgets["k"] == k)]["config"].to_numpy()
                 b, a = np.polyfit(profile.loc[seen].to_numpy(), logs.loc[seen, inp].to_numpy(), 1)
                 g = answers[(answers["input"] == inp) & (answers["k"] == k) & (answers["target"] == target)]
-                pred = g["response"].map(parse) * tg.scale
+                pred = g["pred"]
                 ok = pred.notna() & (pred > 0) & ~g["config"].isin(held_out[inp])  # evaluated configurations
                 cfg = g.loc[ok, "config"].to_numpy()
                 lt = a + b * profile.loc[cfg].to_numpy()

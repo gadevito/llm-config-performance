@@ -81,7 +81,10 @@ re-asked with a larger limit only for the models that needed it (Granite: 256, t
 gpt-oss-20b: 4,096); only retries that finished normally are used, taking their last number. The primary
 analysis excludes configurations whose answer still has no number, for every method compared with that
 model; zero or negative answers are kept (none for the named runs of Qwen3.8-27B, at most 1.6% of any run;
-`results/paper/sensitivity_nonpositive.csv`) and are left out of the mean absolute log ratio. The all-query
+`results/paper/sensitivity_nonpositive.csv`) and are left out of the mean absolute log ratio. The parser recognises
+decimal numbers with an optional minus sign after removing commas, so it does not read scientific notation or
+decimal commas; none of the 1,680,442 saved answers uses scientific notation, and no parsed number contains a
+comma. The all-query
 analysis replaces every unparseable, zero or negative answer by the geometric mean of the k measurements
 (`compare.merged(..., fallback=True)`).
 
@@ -103,6 +106,12 @@ Stacking (`paper_tables.calibration_weights`, `stack`):
 without intercept on the log residual of the transfer prediction over the evaluated configurations of the
 calibration inputs, each with a transfer profile that leaves that input out. Fitted weights:
 `results/paper/stack_weights_<dataset>.csv`.
+
+Stacking control (`llmperf.stacking_control`): the same procedure with TabPFN or the random forest in place of
+the LLM, fitted on the same calibration rows (same inputs, budgets, measured and evaluated configurations) and
+applied unchanged to the test inputs. For each dataset, measure and budget, one Holm family compares each
+control stacking with transfer and the LLM stacking with each control stacking. Results:
+`results/paper/stacking_control.csv` (contrasts), `stacking_control_mape.csv`, `stacking_control_weights.csv`.
 
 Leave-one-system-out fine-tuning (`finetune_data --leave-one-out`) draws its prompts equally from the
 other systems; x264 and x264_icpe count as the same system.
@@ -140,6 +149,7 @@ scripts/run_queue.sh          # all LLM runs on the DGX Spark (needs a vLLM serv
 scripts/run_finetune.sh       # within-system models; LOSO=1 for leave-one-system-out
 uv run python -m llmperf.paper_tables    # tables of the paper and results/paper/*.csv
 uv run python -m llmperf.sensitivity     # full coverage, all-query, medians and log ratios, leave one input out
+uv run python -m llmperf.stacking_control   # transfer stacked with TabPFN or RF instead of the LLM
 scripts/run_draws.sh          # further draws of the measured configurations (DGX Spark)
 uv run python -m llmperf.draws           # stability of the conclusions across draws
 uv run python -m llmperf.cost llm --model Qwen/Qwen3.8-27B --base-url http://<host>:8000/v1   # timings
@@ -157,6 +167,7 @@ Since all raw answers are released, `paper_tables`, `sensitivity` and `draws` ru
 | `sensitivity_loio.csv` | significant contrasts of GCC and x264_icpe without each test input |
 | `sensitivity_nameless.csv`, `sensitivity_spearman.csv`, `sensitivity_nonpositive.csv` | further checks |
 | `draws_conclusions.csv`, `draws_mape.csv` | per-draw tables and decisions |
+| `stacking_control.csv`, `stacking_control_mape.csv`, `stacking_control_weights.csv` | stacking control with TabPFN and RF |
 
 Timings (`results/cost/`): a warm-up request, then requests with 48 concurrent workers, model loading
 excluded; baselines on an Apple M3 Max. They are indicative, not a controlled cost comparison.
