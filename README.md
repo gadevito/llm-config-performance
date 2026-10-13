@@ -111,7 +111,8 @@ Stacking control (`llmperf.stacking_control`): the same procedure with TabPFN or
 the LLM, fitted on the same calibration rows (same inputs, budgets, measured and evaluated configurations) and
 applied unchanged to the test inputs. For each dataset, measure and budget, one Holm family compares each
 control stacking with transfer and the LLM stacking with each control stacking. Results:
-`results/paper/stacking_control.csv` (contrasts), `stacking_control_mape.csv`, `stacking_control_weights.csv`.
+`results/paper/stacking_control.csv` (contrasts), `stacking_control_mape.csv`, `stacking_control_weights.csv`,
+`stacking_control_metrics.csv` (direction of each contrast with mean MAPE, median MAPE and mean absolute log ratio).
 
 Leave-one-system-out fine-tuning (`finetune_data --leave-one-out`) draws its prompts equally from the
 other systems; x264 and x264_icpe count as the same system.
@@ -167,7 +168,7 @@ Since all raw answers are released, `paper_tables`, `sensitivity` and `draws` ru
 | `sensitivity_loio.csv` | significant contrasts of GCC and x264_icpe without each test input |
 | `sensitivity_nameless.csv`, `sensitivity_spearman.csv`, `sensitivity_nonpositive.csv` | further checks |
 | `draws_conclusions.csv`, `draws_mape.csv` | per-draw tables and decisions |
-| `stacking_control.csv`, `stacking_control_mape.csv`, `stacking_control_weights.csv` | stacking control with TabPFN and RF |
+| `stacking_control.csv`, `stacking_control_mape.csv`, `stacking_control_weights.csv`, `stacking_control_metrics.csv` | stacking control with TabPFN and RF |
 
 Timings (`results/cost/`): a warm-up request, then requests with 48 concurrent workers, model loading
 excluded; baselines on an Apple M3 Max. They are indicative, not a controlled cost comparison.

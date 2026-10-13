@@ -5,7 +5,8 @@ predictions on the calibration inputs (the same rows as the LLM calibration run,
 measured configurations of each calibration input) give one weight per measure and budget, which is then
 applied unchanged to the test inputs. For each dataset, measure and budget, one Holm family compares each
 control stacking with the transfer baseline and the LLM stacking with each control stacking.
-Results go to results/paper/stacking_control*.csv.
+The direction of each contrast is also computed with the median MAPE over inputs and the mean absolute log
+ratio. Results go to results/paper/stacking_control*.csv.
 
     uv run python -m llmperf.stacking_control
 """
@@ -22,6 +23,7 @@ from llmperf.compare import bootstrap, holm, per_input
 from llmperf.data import ROOT, SYSTEMS, load
 from llmperf.llm import calibration_budgets
 from llmperf.paper_tables import DATASETS, OUT, calibration_predictions, calibration_weights, rq4_frame, stack
+from llmperf.sensitivity import log_error
 
 CONTROLS = ("tabpfn", "rf")
 PAIRS = [("stack_tabpfn", "profile_linear"), ("stack_rf", "profile_linear"),
@@ -55,7 +57,7 @@ def main() -> None:
     key = ROOT / "tabpfn.txt"
     if "TABPFN_TOKEN" not in os.environ and key.exists():
         os.environ["TABPFN_TOKEN"] = key.read_text().strip()
-    rows, weights, means = [], [], []
+    rows, weights, means, metrics = [], [], [], []
     for system in DATASETS:
         preds = control_predictions(system)
         d = rq4_frame(system)
@@ -66,6 +68,13 @@ def main() -> None:
         methods = ["profile_linear", "stack"] + [f"stack_{c}" for c in CONTROLS]
         mape, _ = per_input(d, methods)
         means.append(mape.groupby(["target", "k"]).mean().assign(system=system).reset_index())
+        loge = log_error(d, methods)
+        for (target, k), g in mape.groupby(["target", "k"]):
+            lg = loge.loc[(target, k)]
+            for a, b in PAIRS:
+                metrics.append({"system": system, "target": target, "k": k, "method": a, "reference": b,
+                                "mean": (g[a] - g[b]).mean(), "median": g[a].median() - g[b].median(),
+                                "logerr": (lg[a] - lg[b]).mean()})
         for (target, k), g in mape.groupby(["target", "k"]):
             block = []
             for a, b in PAIRS:
@@ -81,6 +90,8 @@ def main() -> None:
     contrasts.round(4).to_csv(OUT / "stacking_control.csv", index=False)
     pd.DataFrame(weights).round(4).to_csv(OUT / "stacking_control_weights.csv", index=False)
     pd.concat(means).round(3).to_csv(OUT / "stacking_control_mape.csv", index=False)
+    metrics = pd.DataFrame(metrics)
+    metrics.round(4).to_csv(OUT / "stacking_control_metrics.csv", index=False)
     sig = contrasts["p_holm"] < 0.05
     for (a, b), g in contrasts.groupby(["method", "reference"], sort=False):
         s = sig[g.index]
