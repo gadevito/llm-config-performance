@@ -13,6 +13,9 @@
 7. Error summary of the principal historical comparisons: direction of stacking against transfer and of the
    within-system fine-tuned model against Qwen3.8-27B and TabPFN+H by mean MAPE, median MAPE and log ratio.
 8. Non-positive answers of every run.
+9. Study-wide Holm: all 153 comparisons of the named Qwen3.8-27B with the baselines that use only the new
+   measurements corrected jointly, with raw p-values of zero also replaced by 2/10,000, the smallest positive
+   value of the bootstrap p-value.
 Results go to results/paper/sensitivity_*.csv; name steps to run only some of them.
 
     uv run python -m llmperf.sensitivity
@@ -216,10 +219,23 @@ def nonpositive() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def study_wide() -> pd.DataFrame:
+    c = pd.read_csv(OUT / "contrasts.csv")
+    c = c[(c["model"] == "qwen3.8-27b") & (c["method"] == "qwen3.8-27b")
+          & c["reference"].isin(["mean", "nearest", "ridge", "rf", "deepperf", "tabpfn"])].copy()
+    c["p_holm_study"] = holm(c["p"].to_numpy())
+    c["p_holm_study_conservative"] = holm(np.maximum(c["p"].to_numpy(), 2 / 10_000))
+    cells = c.groupby(["system", "target", "k"]).apply(
+        lambda g: bool(((g["diff"] < 0) & (g["p_holm_study_conservative"] < 0.05)).all()), include_groups=False)
+    print(f"{len(c)} comparisons; better than every baseline under study-wide Holm in {int(cells.sum())} cells: "
+          f"{list(cells[cells].index)}")
+    return c[["system", "target", "k", "reference", "diff", "p", "p_holm", "p_holm_study", "p_holm_study_conservative"]]
+
+
 def main() -> None:
     steps = {"full_coverage": full_coverage, "summaries": summaries, "nameless": nameless_vs_tabpfn,
              "spearman": spearman_paired, "loio": leave_one_input_out, "all_query": all_query,
-             "rq4_metrics": rq4_metrics, "nonpositive": nonpositive}
+             "rq4_metrics": rq4_metrics, "nonpositive": nonpositive, "study_wide": study_wide}
     chosen = [a for a in sys.argv[1:] if a in steps] or list(steps)
     for name in chosen:
         f = steps[name]

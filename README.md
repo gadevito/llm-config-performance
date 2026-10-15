@@ -155,6 +155,7 @@ scripts/run_queue.sh          # all LLM runs on the DGX Spark (needs a vLLM serv
 scripts/run_finetune.sh       # within-system models; LOSO=1 for leave-one-system-out
 uv run python -m llmperf.paper_tables    # tables of the paper and results/paper/*.csv
 uv run python -m llmperf.sensitivity     # full coverage, all-query, medians and log ratios, leave one input out
+uv run python -m llmperf.sensitivity study_wide   # study-wide Holm for Qwen3.8-27B against the new-input baselines
 uv run python -m llmperf.stacking_control   # transfer stacked with TabPFN or RF instead of the LLM
 uv run python -m llmperf.stacking_robustness   # all-query, leave one input out, draws, fine-tuning vs controls
 scripts/run_draws.sh          # further draws of the measured configurations (DGX Spark)
@@ -173,6 +174,7 @@ Since all raw answers are released, `paper_tables`, `sensitivity` and `draws` ru
 | `median_mape.csv`, `sensitivity_summaries.csv`, `sensitivity_rq4_metrics.csv` | medians and mean absolute log ratio |
 | `sensitivity_loio.csv` | significant contrasts of GCC and x264_icpe without each test input |
 | `sensitivity_nameless.csv`, `sensitivity_spearman.csv`, `sensitivity_nonpositive.csv` | further checks |
+| `sensitivity_study_wide.csv` | the 153 comparisons of Qwen3.8-27B with the new-input baselines under one Holm correction |
 | `draws_conclusions.csv`, `draws_mape.csv` | per-draw tables and decisions |
 | `stacking_control.csv`, `stacking_control_mape.csv`, `stacking_control_weights.csv`, `stacking_control_metrics.csv` | stacking control with TabPFN and RF |
 | `stacking_robustness_all_query.csv`, `_loio.csv`, `_draws.csv`, `_ft.csv` | robustness of the stacking control, fine-tuning against the control stackings |
